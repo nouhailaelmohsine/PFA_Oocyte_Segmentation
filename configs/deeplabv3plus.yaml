@@ -1,0 +1,6 @@
+# TODO: hyperparamètres pour le modèle deeplabv3plus
+model: deeplabv3plus
+image_size: 512
+batch_size: 8
+epochs: 50
+learning_rate: 0.0001

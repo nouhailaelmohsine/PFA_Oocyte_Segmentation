@@ -1,0 +1,6 @@
+# TODO: hyperparamètres pour le modèle yolov8
+model: yolov8
+image_size: 512
+batch_size: 8
+epochs: 50
+learning_rate: 0.0001

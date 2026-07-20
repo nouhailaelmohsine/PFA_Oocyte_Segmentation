@@ -1,0 +1,45 @@
+# Données (jamais versionnées, trop lourdes / sensibles)
+
+data/processed/**
+!data/raw/zenodo/input/.gitkeep
+!data/raw/zenodo/mask/.gitkeep
+!data/processed/train/images/.gitkeep
+!data/processed/train/masks/.gitkeep
+!data/processed/val/images/.gitkeep
+!data/processed/val/masks/.gitkeep
+!data/processed/test/images/.gitkeep
+!data/processed/test/masks/.gitkeep
+
+# Résultats d'entraînement
+outputs/checkpoints/**
+outputs/logs/**
+outputs/predictions/**
+!outputs/checkpoints/.gitkeep
+!outputs/logs/.gitkeep
+!outputs/predictions/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / éditeurs
+.DS_Store
+.vscode/
+.idea/
+
+# Poids de modèles
+*.pth
+*.pt
+*.onnx
+data/
+outputs/
+*.png
+*.jpg
+*.tif

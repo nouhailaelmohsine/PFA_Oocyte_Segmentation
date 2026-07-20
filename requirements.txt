@@ -1,0 +1,21 @@
+# --- Traitement d'images / preprocessing ---
+numpy
+Pillow
+opencv-python
+albumentations
+PyYAML
+
+# --- Deep Learning (utilisés plus tard pour l'entraînement) ---
+torch
+torchvision
+segmentation-models-pytorch
+transformers
+ultralytics
+
+# --- Data / visualisation ---
+matplotlib
+pandas
+scikit-learn
+
+# --- Notebooks ---
+jupyter
