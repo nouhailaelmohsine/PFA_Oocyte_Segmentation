@@ -43,14 +43,22 @@ class OocyteDataset(Dataset):
 
         mask_path = self.mask_dir / image_path.name
 
+        # Cas 2 : le masque porte le suffixe "_mask"
+        if not mask_path.exists():
+           mask_name = image_path.stem + "_mask" + image_path.suffix
+           mask_path = self.mask_dir / mask_name
+
         # -------------------------
         # Lecture image
         # -------------------------
 
-        image = cv2.imread(str(image_path))
+        mask = cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE)
 
-        if image is None:
-            raise RuntimeError(f"Impossible de lire {image_path}")
+        if mask is None:
+           raise RuntimeError(
+              f"Impossible de lire le masque pour l'image {image_path.name}. "
+              f"Chemin essayé : {mask_path}"
+           )
 
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
