@@ -1,12 +1,17 @@
 """
 deeplabv3plus.py
-===========================
-
-TODO : Wrapper du modèle DeepLabV3+ (segmentation_models_pytorch).
-
-Ce fichier fait partie de la fondation commune / des modules à développer
-en équipe. Non implémenté pour le moment (premier push : preprocessing
-et augmentation uniquement).
+================
+Modèle DeepLabV3+ pour la segmentation d'ovocytes.
 """
 
-# TODO: implémenter
+import segmentation_models_pytorch as smp
+
+
+def get_deeplabv3plus(num_classes=5, encoder="resnet50", pretrained=True):
+    model = smp.DeepLabV3Plus(
+        encoder_name    = "resnet50",    # backbone plus puissant que resnet34
+        encoder_weights = "imagenet" if pretrained else None,
+        in_channels     = 3,
+        classes         = num_classes,
+    )
+    return model

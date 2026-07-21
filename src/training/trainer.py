@@ -71,7 +71,7 @@ class Trainer:
             "f1_score": [],
         }
 
-    def save_checkpoint(self, epoch, filename="best_unetpp.pth"):
+    def save_checkpoint(self, epoch, filename="best_model.pth"):
 
         path = self.checkpoint_dir / filename
 
