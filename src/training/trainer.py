@@ -12,9 +12,8 @@ from pathlib import Path
 import torch
 from tqdm import tqdm
 
-from training.losses import CombinedLoss
-from training.metrics import SegmentationMetrics
-
+from src.training.losses import CombinedLoss
+from src.training.metrics import SegmentationMetrics
 
 class Trainer:
 
