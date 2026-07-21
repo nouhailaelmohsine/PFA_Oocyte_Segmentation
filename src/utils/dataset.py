@@ -41,9 +41,14 @@ class OocyteDataset(Dataset):
 
         image_path = self.images[index]
 
+        # -------------------------
+        # Chemin du masque
+        # -------------------------
+
+        # Cas 1 : même nom que l'image
         mask_path = self.mask_dir / image_path.name
 
-        # Cas 2 : le masque porte le suffixe "_mask"
+        # Cas 2 : suffixe "_mask"
         if not mask_path.exists():
            mask_name = image_path.stem + "_mask" + image_path.suffix
            mask_path = self.mask_dir / mask_name
@@ -52,13 +57,10 @@ class OocyteDataset(Dataset):
         # Lecture image
         # -------------------------
 
-        mask = cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE)
+        image = cv2.imread(str(image_path))
 
-        if mask is None:
-           raise RuntimeError(
-              f"Impossible de lire le masque pour l'image {image_path.name}. "
-              f"Chemin essayé : {mask_path}"
-           )
+        if image is None:
+           raise RuntimeError(f"Impossible de lire {image_path}")
 
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
@@ -69,7 +71,10 @@ class OocyteDataset(Dataset):
         mask = cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE)
 
         if mask is None:
-            raise RuntimeError(f"Impossible de lire {mask_path}")
+            raise RuntimeError(
+               f"Impossible de lire le masque pour l'image {image_path.name}. "
+               f"Chemin essayé : {mask_path}"
+           )
 
         # -------------------------
         # Augmentation
@@ -77,21 +82,21 @@ class OocyteDataset(Dataset):
 
         if self.transform is not None:
 
-            augmented = self.transform(
-                image=image,
-                mask=mask
-            )
+           augmented = self.transform(
+              image=image,
+              mask=mask
+           )
 
-            image = augmented["image"]
-            mask = augmented["mask"]
+           image = augmented["image"]
+           mask = augmented["mask"]
 
         else:
 
-            image = torch.from_numpy(
-                image.transpose(2, 0, 1)
-            ).float() / 255.0
+           image = torch.from_numpy(
+              image.transpose(2, 0, 1)
+           ).float() / 255.0
 
-            mask = torch.from_numpy(mask)
+           mask = torch.from_numpy(mask)
 
         # -------------------------
         # Type du masque
