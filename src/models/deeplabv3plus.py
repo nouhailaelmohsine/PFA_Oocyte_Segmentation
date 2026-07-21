@@ -13,5 +13,6 @@ def get_deeplabv3plus(num_classes=5, encoder="resnet50", pretrained=True):
         encoder_weights = "imagenet" if pretrained else None,
         in_channels     = 3,
         classes         = num_classes,
+        encoder_output_stride = 16, 
     )
     return model
