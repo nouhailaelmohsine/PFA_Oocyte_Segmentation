@@ -48,8 +48,8 @@ val_transform = A.Compose([
 train_dataset = OocyteDataset(TRAIN_IMAGES, TRAIN_MASKS, train_transform)
 val_dataset   = OocyteDataset(VAL_IMAGES,   VAL_MASKS,   val_transform)
 
-train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True,  num_workers=2)
-val_loader   = DataLoader(val_dataset,   batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
+train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True,  num_workers=2, drop_last=True)
+val_loader   = DataLoader(val_dataset,   batch_size=BATCH_SIZE, shuffle=False, num_workers=2, drop_last=True)
 
 print(f"Train : {len(train_dataset)} | Val : {len(val_dataset)}")
 
