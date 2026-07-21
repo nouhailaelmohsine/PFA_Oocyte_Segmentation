@@ -102,7 +102,7 @@ def create_dataloaders(
         shuffle=False,
         num_workers=num_workers,
         pin_memory=pin_memory,
-        drop_last=False,
+        drop_last=True,
     )
 
     test_loader = DataLoader(
@@ -111,7 +111,7 @@ def create_dataloaders(
         shuffle=False,
         num_workers=num_workers,
         pin_memory=pin_memory,
-        drop_last=False,
+        drop_last=True,
     )
 
     return train_loader, val_loader, test_loader
