@@ -86,10 +86,10 @@ class Trainer:
         print(f"\nModel saved : {path}")
 
         # Sauvegarde sur Drive
-        drive_path = "/content/drive/MyDrive/PFA_Oocyte/outputs/" + filename
+        drive_path = "/content/drive/MyDrive/PFA_Oocyte/outputs/checkpoints/" + filename
         try:
             import shutil, os
-            os.makedirs("/content/drive/MyDrive/PFA_Oocyte/outputs", exist_ok=True)
+            os.makedirs("/content/drive/MyDrive/PFA_Oocyte/outputs/checkpoints", exist_ok=True)
             shutil.copy(str(path), drive_path)
             print(f"Drive saved : {drive_path}")
         except:
