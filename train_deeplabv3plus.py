@@ -68,5 +68,5 @@ trainer = Trainer(
 )
 
 # ── Lancement ────────────────────────────────────────────────────
-history = trainer.fit(epochs=EPOCHS)
+history = trainer.fit(epochs=EPOCHS, filename="best_deeplabv3plus.pth")
 print("✅ Entraînement DeepLabV3+ terminé !")

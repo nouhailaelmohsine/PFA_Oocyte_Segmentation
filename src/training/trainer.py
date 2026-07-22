@@ -75,23 +75,25 @@ class Trainer:
         path = self.checkpoint_dir / filename
 
         torch.save(
-          {
-            "epoch": epoch,
-             "model_state_dict": self.model.state_dict(),
-             "optimizer_state_dict": self.optimizer.state_dict(),
-         },
-           path,
+            {
+                "epoch": epoch,
+                "model_state_dict": self.model.state_dict(),
+                "optimizer_state_dict": self.optimizer.state_dict(),
+            },
+            path,
         )
-          # Sauvegarde sur Drive (si disponible)
-    drive_path = "/content/drive/MyDrive/models_PFA/" + filename
-    try:
-        import shutil, os
-        os.makedirs("/content/drive/MyDrive/models_PFA", exist_ok=True)
-        shutil.copy(str(path), drive_path)
-        print(f"Drive saved : {drive_path}")
-    except:
-        pass  # pas de Drive → on ignore
+
         print(f"\nModel saved : {path}")
+
+        # Sauvegarde sur Drive
+        drive_path = "/content/drive/MyDrive/PFA_Oocyte/outputs/" + filename
+        try:
+            import shutil, os
+            os.makedirs("/content/drive/MyDrive/PFA_Oocyte/outputs", exist_ok=True)
+            shutil.copy(str(path), drive_path)
+            print(f"Drive saved : {drive_path}")
+        except:
+            pass
 
     def train_one_epoch(self):
        
@@ -192,7 +194,7 @@ class Trainer:
 
         return val_loss, metrics_sum
 
-    def fit(self, epochs=50):
+    def fit(self, epochs=50, filename="best_model.pth"):
 
         patience = 10
         patience_counter = 0
@@ -256,7 +258,7 @@ class Trainer:
 
                 self.best_loss = val_loss
 
-                self.save_checkpoint(epoch + 1)
+                self.save_checkpoint(epoch + 1, filename=filename)
 
                 patience_counter = 0
 
