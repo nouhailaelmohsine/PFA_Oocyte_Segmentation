@@ -82,7 +82,15 @@ class Trainer:
          },
            path,
         )
-
+          # Sauvegarde sur Drive (si disponible)
+    drive_path = "/content/drive/MyDrive/models_PFA/" + filename
+    try:
+        import shutil, os
+        os.makedirs("/content/drive/MyDrive/models_PFA", exist_ok=True)
+        shutil.copy(str(path), drive_path)
+        print(f"Drive saved : {drive_path}")
+    except:
+        pass  # pas de Drive → on ignore
         print(f"\nModel saved : {path}")
 
     def train_one_epoch(self):
