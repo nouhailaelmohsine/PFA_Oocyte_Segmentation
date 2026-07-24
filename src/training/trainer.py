@@ -92,8 +92,8 @@ class Trainer:
             os.makedirs("/content/drive/MyDrive/PFA_Oocyte/outputs/checkpoints", exist_ok=True)
             shutil.copy(str(path), drive_path)
             print(f"Drive saved : {drive_path}")
-        except:
-            pass
+        except Exception as e:
+           print(f"[WARN] Drive save failed: {e}")
 
     def train_one_epoch(self):
        
