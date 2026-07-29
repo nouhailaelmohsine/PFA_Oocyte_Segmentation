@@ -1,5 +1,8 @@
 # Données (jamais versionnées, trop lourdes / sensibles)
-
+backend/cache/
+__pycache__/
+*.pyc
+.venv/
 data/processed/**
 !data/raw/zenodo/input/.gitkeep
 !data/raw/zenodo/mask/.gitkeep

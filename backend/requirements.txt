@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-multipart
+opencv-python-headless
+numpy
+scipy
+torch
+segmentation-models-pytorch
+albumentations
+reportlab
+pydantic
+python-jose[cryptography]
+passlib[bcrypt]
