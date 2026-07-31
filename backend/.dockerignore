@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+storage/
+cache/
+*.md
+.pytest_cache/
+.vscode/
+.idea/
+
+# Poids de modèles : montés via volume dans docker-compose.yml,
+# inutile (et très lourd) de les inclure dans le contexte de build.
+checkpoints/
+*.pth
+*.pt
+
+# Autres dossiers volumineux à ne jamais copier dans l'image
+data/
+.venv/
+venv/
+node_modules/
