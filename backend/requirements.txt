@@ -4,10 +4,12 @@ python-multipart
 opencv-python-headless
 numpy
 scipy
-torch
 segmentation-models-pytorch
 albumentations
 reportlab
 pydantic
-python-jose[cryptography]
+sqlalchemy
+psycopg2-binary
 passlib[bcrypt]
+bcrypt==4.0.1
+python-jose[cryptography]

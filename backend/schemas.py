@@ -50,6 +50,32 @@ class ReportRequest(BaseModel):
     patient_id: Optional[str] = None
     clinician_name: Optional[str] = None
 
+
+# ============================================================
+# Authentification
+# ============================================================
+
+class RegisterRequest(BaseModel):
+    username: str
+    email: str
+    password: str
+    role: Optional[str] = "biologiste"  # "medecin" ou "biologiste"
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserOut(BaseModel):
+    username: str
+    email: str
+    role: str
+
+    class Config:
+        from_attributes = True

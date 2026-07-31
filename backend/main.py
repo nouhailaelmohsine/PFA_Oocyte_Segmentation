@@ -11,48 +11,41 @@ Documentation interactive auto-générée (Swagger) :
 """
 
 import base64
-import io
 import uuid
 from pathlib import Path
 
 import cv2
 import numpy as np
-from fastapi import (
-    FastAPI,
-    UploadFile,
-    File,
-    HTTPException,
-    Depends,
-)
-from fastapi.security import HTTPBearer
-from jose import jwt
-
-from auth import (
-    SECRET_KEY,
-    ALGORITHM,
-)
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
+from database import get_db, engine, Base
+from models_db import User, Analysis, Report
+from auth import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    get_current_user,
+)
 from inference import load_model, predict
 from utils.morphometry import compute_morphometry, class_percentages
 from quality_score import compute_quality_score
 from report_generator import generate_pdf_report
-from schemas import PredictResponse, ReportRequest
-from auth import (
-    USERNAME,
-    PASSWORD,
-    create_access_token,
+from schemas import (
+    PredictResponse, ReportRequest,
+    RegisterRequest, LoginRequest, TokenResponse, UserOut,
 )
 
-from schemas import LoginRequest
 # ============================================================
 # Config
 # ============================================================
 
 PIXEL_SIZE_UM = None  # ex : 0.75 — à définir avec les données réelles du microscope
-CACHE_DIR = Path("cache")
-CACHE_DIR.mkdir(exist_ok=True)
+
+STORAGE_DIR = Path("storage/analyses")
+STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 COLORS = np.array([
     [0, 0, 0], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0],
@@ -64,10 +57,8 @@ COLORS = np.array([
 
 app = FastAPI(title="Oocyte Segmentation API")
 
-
-
-security = HTTPBearer()
-
+# Crée les tables (users, analyses, reports) si elles n'existent pas.
+Base.metadata.create_all(bind=engine)
 
 app.add_middleware(
     CORSMiddleware,
@@ -77,10 +68,6 @@ app.add_middleware(
 )
 
 model, device = load_model()
-
-# Stockage en mémoire des analyses en cours (simple, suffisant pour un PFA).
-# Pour une vraie prod, remplacer par Redis ou une table PostgreSQL.
-_analysis_cache = {}
 
 
 # ============================================================
@@ -96,45 +83,48 @@ def _encode_png_base64(image_rgb_uint8: np.ndarray) -> str:
 
 def _overlay_mask(image_rgb: np.ndarray, mask: np.ndarray, alpha=0.5) -> np.ndarray:
     mask_rgb = COLORS[mask]
-    overlay = cv2.addWeighted(image_rgb, 1 - alpha, mask_rgb, alpha, 0)
-    return overlay
+    return cv2.addWeighted(image_rgb, 1 - alpha, mask_rgb, alpha, 0)
 
-def verify_token(credentials):
-    try:
-        payload = jwt.decode(
-            credentials.credentials,
-            SECRET_KEY,
-            algorithms=[ALGORITHM]
-        )
-        return payload
 
-    except Exception:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid token"
-       )
+# ============================================================
+# Authentification
+# ============================================================
 
-@app.post("/login")
-async def login(payload: LoginRequest):
+@app.post("/register", response_model=UserOut, status_code=201)
+async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
-    if (
-        payload.username != USERNAME
-        or payload.password != PASSWORD
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid credentials"
-        )
+    if db.query(User).filter(User.username == payload.username).first():
+        raise HTTPException(409, "Ce nom d'utilisateur existe déjà.")
 
-    token = create_access_token(
-        {"sub": payload.username}
+    if db.query(User).filter(User.email == payload.email).first():
+        raise HTTPException(409, "Cet email est déjà utilisé.")
+
+    if len(payload.password) < 6:
+        raise HTTPException(400, "Le mot de passe doit contenir au moins 6 caractères.")
+
+    user = User(
+        username=payload.username,
+        email=payload.email,
+        hashed_password=hash_password(payload.password),
+        role=payload.role,
     )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
 
-    return {
-        "access_token": token,
-        "token_type": "bearer"
-    }
+    return user
 
+
+@app.post("/login", response_model=TokenResponse)
+async def login(payload: LoginRequest, db: Session = Depends(get_db)):
+
+    user = db.query(User).filter(User.username == payload.username).first()
+
+    if user is None or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(401, "Nom d'utilisateur ou mot de passe incorrect.")
+
+    token = create_access_token({"sub": user.username})
+    return TokenResponse(access_token=token)
 
 
 # ============================================================
@@ -143,11 +133,10 @@ async def login(payload: LoginRequest):
 
 @app.post("/predict", response_model=PredictResponse)
 async def predict_endpoint(
-    credentials=Depends(security),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-
-    verify_token(credentials)
 
     if not file.content_type.startswith("image/"):
         raise HTTPException(400, "Le fichier envoyé n'est pas une image.")
@@ -179,23 +168,32 @@ async def predict_endpoint(
         "pvs_thickness_um": morpho.get("pvs_thickness_um"),
     }
 
-    # --- Score qualité ---
     quality = compute_quality_score(measures_flat, morpho.get("areas_um2"))
-
-    # --- Visualisation ---
     overlay = _overlay_mask(image_resized, mask)
 
-    # --- Cache pour le futur appel /report (évite de refaire l'inférence) ---
-    analysis_id = str(uuid.uuid4())
-    _analysis_cache[analysis_id] = {
-        "overlay": overlay,
-        "measures": measures_flat,
-        "quality": quality,
-        "stats": stats,
-    }
+    # --- Créer la ligne d'analyse en base (id = UUID, utilisé aussi pour les fichiers) ---
+    analysis = Analysis(
+        user_id=current_user.id,
+        image_name=file.filename,
+        measures=measures_flat,
+        score=quality.get("score"),
+        status=quality.get("status"),
+    )
+    db.add(analysis)
+    db.commit()
+    db.refresh(analysis)
+
+    # --- Sauvegarde de l'overlay sur disque (persistant, contrairement à un cache mémoire) ---
+    analysis_dir = STORAGE_DIR / str(analysis.id)
+    analysis_dir.mkdir(parents=True, exist_ok=True)
+    overlay_path = analysis_dir / "overlay.png"
+    cv2.imwrite(str(overlay_path), cv2.cvtColor(overlay, cv2.COLOR_RGB2BGR))
+
+    analysis.overlay_path = str(overlay_path)
+    db.commit()
 
     return PredictResponse(
-        analysis_id=analysis_id,
+        analysis_id=str(analysis.id),
         image_base64=_encode_png_base64(image_resized),
         mask_overlay_base64=_encode_png_base64(overlay),
         class_stats=stats,
@@ -211,34 +209,74 @@ async def predict_endpoint(
 @app.post("/report")
 async def report_endpoint(
     payload: ReportRequest,
-    credentials=Depends(security),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
 
-    verify_token(credentials)
+    analysis = db.query(Analysis).filter(Analysis.id == payload.analysis_id).first()
+    if analysis is None:
+        raise HTTPException(404, "Analyse introuvable.")
 
+    if analysis.user_id != current_user.id:
+        raise HTTPException(403, "Cette analyse ne vous appartient pas.")
 
-    data = _analysis_cache.get(payload.analysis_id)
-    if data is None:
-        raise HTTPException(404, "Analyse introuvable ou expirée. Relancez /predict.")
+    if not analysis.overlay_path or not Path(analysis.overlay_path).exists():
+        raise HTTPException(410, "Image de l'analyse introuvable sur le serveur.")
 
-    ok, buf = cv2.imencode(".png", cv2.cvtColor(data["overlay"], cv2.COLOR_RGB2BGR))
-    image_bytes = buf.tobytes()
+    with open(analysis.overlay_path, "rb") as f:
+        image_bytes = f.read()
 
-    output_path = CACHE_DIR / f"report_{payload.analysis_id}.pdf"
+    quality = {"score": analysis.score, "status": analysis.status,
+               "recommendation": "", "flags": {}}
+
+    pdf_path = STORAGE_DIR / str(analysis.id) / "rapport.pdf"
     generate_pdf_report(
-        output_path=str(output_path),
+        output_path=str(pdf_path),
         image_bytes=image_bytes,
-        measures=data["measures"],
-        quality=data["quality"],
-        class_stats=data["stats"],
-        patient_id=payload.patient_id,
-        clinician_name=payload.clinician_name,
+        measures=analysis.measures,
+        quality=quality,
+        class_stats={},
+        patient_id=payload.patient_id or analysis.patient_id,
+        clinician_name=payload.clinician_name or current_user.username,
     )
+
+    # --- Archiver le rapport en base ---
+    report_row = Report(analysis_id=analysis.id, pdf_path=str(pdf_path))
+    db.add(report_row)
+    db.commit()
 
     return FileResponse(
-        output_path, media_type="application/pdf",
+        pdf_path, media_type="application/pdf",
         filename="rapport_ovocyte.pdf",
     )
+
+
+# ============================================================
+# Historique
+# ============================================================
+
+@app.get("/history")
+async def history_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(Analysis)
+        .filter(Analysis.user_id == current_user.id)
+        .order_by(Analysis.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": str(r.id),
+            "image_name": r.image_name,
+            "patient_id": r.patient_id,
+            "score": r.score,
+            "status": r.status,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
 
 
 # ============================================================
@@ -248,27 +286,3 @@ async def report_endpoint(
 @app.get("/health")
 async def health():
     return {"status": "ok", "device": device}
-
-
-@app.post("/login")
-async def login(payload: LoginRequest):
-
-    if (
-        payload.username != USERNAME
-        or payload.password != PASSWORD
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid credentials"
-        )
-
-    token = create_access_token(
-        {"sub": payload.username}
-    )
-
-    return {
-        "access_token": token,
-        "token_type": "bearer"
-    }
-
-
