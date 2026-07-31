@@ -12,6 +12,8 @@ data/processed/**
 !data/processed/val/masks/.gitkeep
 !data/processed/test/images/.gitkeep
 !data/processed/test/masks/.gitkeep
+/backend/storage/
+backend/.env
 
 # Résultats d'entraînement
 outputs/checkpoints/**
