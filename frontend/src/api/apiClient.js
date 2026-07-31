@@ -1,8 +1,7 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000'; // Assume FastAPI runs on 8000 locally
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
-// We store the token in memory or localStorage. For this prototype, localStorage is fine.
 const getToken = () => localStorage.getItem('access_token');
 const setToken = (token) => localStorage.setItem('access_token', token);
 
@@ -18,75 +17,58 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// ── Auth ────────────────────────────────────────────────────
+
 export const login = async (username, password) => {
-  try {
-    const response = await axios.post(`${API_BASE_URL}/login`, {
-      username: username,
-      password: password
-    }, {
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
-    const token = response.data.access_token;
-    setToken(token);
-    return token;
-  } catch (error) {
-    console.error('Login failed', error);
-    throw error;
-  }
+  const response = await axios.post(`${API_BASE_URL}/login`, {
+    username,
+    password,
+  });
+  const token = response.data.access_token;
+  setToken(token);
+  return token;
 };
+
+export const register = async (username, email, password, role = 'biologiste') => {
+  const response = await axios.post(`${API_BASE_URL}/register`, {
+    username,
+    email,
+    password,
+    role,
+  });
+  return response.data; // { username, email, role }
+};
+
+export const logout = () => {
+  localStorage.removeItem('access_token');
+};
+
+// ── Analyse ─────────────────────────────────────────────────
 
 export const predict = async (file) => {
   const formData = new FormData();
   formData.append('file', file);
 
-  try {
-    const response = await apiClient.post('/predict', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-    return response.data;
-  } catch (error) {
-    console.error('Prediction failed, returning mock data', error);
-    // Mock data based on the requested format
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          analysis_id: 'mock-1234',
-          image_base64: '', // We won't provide a real base64 mock here, the UI should handle empty
-          mask_overlay_base64: '',
-          measures: {
-            zp_thickness: 16,
-            pvs_width: 8,
-            oocyte_diameter: 118,
-            oop_area: 12500
-          },
-          quality: {
-            score: 8.5,
-            status: 'ELIGIBLE ICSI'
-          }
-        });
-      }, 1500);
-    });
-  }
+  const response = await apiClient.post('/predict', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return response.data;
 };
 
-export const downloadReport = async (analysis_id) => {
-  try {
-    const response = await apiClient.post(`/report`, { analysis_id }, {
-      responseType: 'blob'
-    });
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `report_${analysis_id}.pdf`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } catch (error) {
-    console.error('Report download failed', error);
-    alert('Le téléchargement du rapport a échoué (Backend non connecté).');
-  }
+// ── Rapport ─────────────────────────────────────────────────
+
+export const downloadReport = async (analysis_id, patient_id = null, clinician_name = null) => {
+  const response = await apiClient.post(
+    '/report',
+    { analysis_id, patient_id, clinician_name },
+    { responseType: 'blob' }
+  );
+  const url = window.URL.createObjectURL(new Blob([response.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', `rapport_${analysis_id}.pdf`);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
 };

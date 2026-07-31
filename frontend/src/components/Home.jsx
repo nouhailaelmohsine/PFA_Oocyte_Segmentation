@@ -20,16 +20,14 @@ const Home = () => {
             </h1>
 
             <p style={{ fontSize: '1.1rem', color: 'var(--color-text-light)', marginBottom: '2rem', maxWidth: '550px', lineHeight: '1.5' }}>
-              Oocyte.Lab enchaîne l'inférence UNet++, la morphométrie multi-classes (cumulus, zone pellucide, cytoplasme, corps polaire) et la génération d'un rapport ICSI signé, directement depuis votre navigateur.
+              Oocyte.Lab enchaîne l'inférence UNet++, la morphométrie multi-classes ( zone pellucide, Espace Périvitellin, corps polaire, Ooplasme) et la génération d'un rapport signé, directement depuis votre navigateur.
             </p>
 
             <div className="flex items-center gap-4" style={{ marginBottom: '4rem' }}>
               <Link to="/console" className="btn btn-primary" style={{ padding: '1rem 2rem', fontSize: '1rem' }}>
                 Lancer une analyse <ArrowRight size={20} />
               </Link>
-              <Link to="/console" className="btn btn-outline" style={{ padding: '1rem 2rem', fontSize: '1rem', backgroundColor: 'white' }}>
-                Voir le pipeline
-              </Link>
+
             </div>
 
             <div className="flex gap-8">

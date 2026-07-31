@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, LogOut, LogIn } from 'lucide-react';
+import { logout } from '../api/apiClient';
 
 const Navbar = () => {
   const navigate = useNavigate();
   const token = localStorage.getItem('access_token');
 
   const handleLogout = () => {
-    localStorage.removeItem('access_token');
+    logout();
     navigate('/login');
   };
 
