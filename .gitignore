@@ -46,3 +46,6 @@ outputs/
 *.png
 *.jpg
 *.tif
+
+# Environment variables
+.env
