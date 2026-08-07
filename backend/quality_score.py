@@ -1,116 +1,215 @@
 """
 quality_score.py
 =========================================================
-Calcule un score de qualité clinique (/10) et un statut à
-partir des mesures morphométriques.
+Calcul d'un score clinique (/10) basé sur les mesures
+morphométriques.
 
-Les seuils ci-dessous sont des valeurs indicatives basées sur
-la littérature générale sur l'ovocyte MII — à faire valider
-par votre encadrant/référent médical avant toute utilisation
-réelle. Ils sont volontairement centralisés ici pour être
-faciles à ajuster.
+Le score ne détermine PAS la maturité (MII, MI, GV).
+Il indique uniquement la qualité morphologique.
+
+La classification de maturité sera faite séparément.
 """
 
-# ============================================================
-# Seuils cliniques (à ajuster avec votre encadrant)
-# ============================================================
+# ==========================================================
+# Seuils (à adapter selon le microscope et la littérature)
+# ==========================================================
 
 THRESHOLDS = {
-    "diameter_oocyte_um": (110, 130),   # (min, max) normal
-    "zp_thickness_um":    (13, 20),
-    "pvs_thickness_um":   (5, 15),
+    "diameter_oocyte_um": (110, 130),
+    "zp_thickness_um": (13, 20),
+    "pvs_thickness_um": (5, 15),
 }
 
-MIN_OOP_AREA_UM2 = 8500  # surface minimale attendue de l'ooplasme
+MIN_OOPLASM_AREA = 8500
+
+# poids (total = 10)
+
+WEIGHTS = {
+    "diameter": 3,
+    "zp": 2,
+    "pvs": 2,
+    "ooplasm": 2,
+    "polar_body": 1,
+}
 
 
-def _in_range(value, bounds):
+def _inside(value, interval):
     if value is None:
-        return None  # inconnu (pas d'échelle pixel->µm fournie)
-    lo, hi = bounds
-    return lo <= value <= hi
+        return None
+
+    low, high = interval
+    return low <= value <= high
 
 
-def compute_quality_score(measures: dict, areas_um2: dict = None):
-    """
-    Parameters
-    ----------
-    measures : dict
-        Sortie de morphometry.compute_morphometry() (doit contenir
-        les clés *_um si une échelle pixel_size_um a été fournie).
-    areas_um2 : dict, optional
-        Sortie de morphometry.compute_morphometry()["areas_um2"].
+def compute_quality_score(measures, areas_um2=None):
 
-    Returns
-    -------
-    dict avec "score" (float /10), "status" (str),
-    "recommendation" (str), "flags" (dict de booléens par critère)
-    """
+    score = 0.0
+
+    max_score = sum(WEIGHTS.values())
 
     flags = {}
-    checks = []
 
-    # --- Diamètre ovocyte ---
-    d = measures.get("diameter_oocyte_um")
-    ok = _in_range(d, THRESHOLDS["diameter_oocyte_um"])
+    # -------------------------------------------------------
+    # Diamètre ovocyte
+    # -------------------------------------------------------
+
+    diameter = measures.get("diameter_oocyte_um")
+
+    ok = _inside(
+        diameter,
+        THRESHOLDS["diameter_oocyte_um"]
+    )
+
     if ok is not None:
+
         flags["diameter_normal"] = ok
-        checks.append(ok)
 
-    # --- Épaisseur ZP ---
+        if ok:
+            score += WEIGHTS["diameter"]
+
+    # -------------------------------------------------------
+    # ZP
+    # -------------------------------------------------------
+
     zp = measures.get("zp_thickness_um")
-    ok = _in_range(zp, THRESHOLDS["zp_thickness_um"])
+
+    ok = _inside(
+        zp,
+        THRESHOLDS["zp_thickness_um"]
+    )
+
     if ok is not None:
+
         flags["zp_normal"] = ok
-        checks.append(ok)
 
-    # --- Largeur PVS ---
+        if ok:
+            score += WEIGHTS["zp"]
+
+    # -------------------------------------------------------
+    # PVS
+    # -------------------------------------------------------
+
     pvs = measures.get("pvs_thickness_um")
-    ok = _in_range(pvs, THRESHOLDS["pvs_thickness_um"])
+
+    ok = _inside(
+        pvs,
+        THRESHOLDS["pvs_thickness_um"]
+    )
+
     if ok is not None:
+
         flags["pvs_normal"] = ok
-        checks.append(ok)
 
-    # --- Surface ooplasme ---
+        if ok:
+            score += WEIGHTS["pvs"]
+
+    # -------------------------------------------------------
+    # Surface ooplasme
+    # -------------------------------------------------------
+
     if areas_um2 is not None:
-        oop_area = areas_um2.get("OOP (Ooplasme)")
-        if oop_area is not None:
-            ok = oop_area >= MIN_OOP_AREA_UM2
-            flags["ooplasme_surface_normal"] = ok
-            checks.append(ok)
 
-    # --- Présence du corps polaire ---
-    pbi_diam = measures.get("diameter_pbi_um") or measures.get("diameter_pbi_px")
-    pbi_present = bool(pbi_diam and pbi_diam > 0)
-    flags["corps_polaire_present"] = pbi_present
-    checks.append(pbi_present)
+        area = areas_um2.get("OOP (Ooplasme)")
 
-    # --- Score final ---
-    if len(checks) == 0:
-        # Aucune échelle pixel->µm fournie : impossible d'évaluer cliniquement
+        if area is not None:
+
+            ok = area >= MIN_OOPLASM_AREA
+
+            flags["ooplasm_area_normal"] = ok
+
+            if ok:
+                score += WEIGHTS["ooplasm"]
+
+    # -------------------------------------------------------
+    # Corps polaire
+    # -------------------------------------------------------
+
+    pbi = (
+        measures.get("diameter_pbi_um")
+        or measures.get("diameter_pbi_px")
+    )
+
+    has_pbi = pbi is not None and pbi > 0
+
+    flags["polar_body_present"] = has_pbi
+
+    if has_pbi:
+        score += WEIGHTS["polar_body"]
+
+    # -------------------------------------------------------
+    # Cas où aucune mesure µm n'est disponible
+    # -------------------------------------------------------
+
+    if (
+    measures.get("diameter_oocyte_um") is None
+    and measures.get("zp_thickness_um") is None
+    and measures.get("pvs_thickness_um") is None
+    ):
+
         return {
             "score": None,
-            "status": "Non évaluable (échelle pixel/µm manquante)",
-            "recommendation": "Fournir la taille du pixel (µm) pour une évaluation clinique.",
+            "status": "Non évaluable",
+            "recommendation": (
+                "Renseigner pixel_size_um pour obtenir "
+                "une évaluation clinique."
+            ),
             "flags": flags,
         }
 
-    ratio = sum(checks) / len(checks)
-    score = round(ratio * 10, 1)
+    score = round(score, 1)
 
-    if score >= 8:
-        status = "MATURE (stade MII confirmé)"
-        recommendation = "Éligible pour ICSI — priorité haute"
+    # -------------------------------------------------------
+    # Statut clinique
+    # -------------------------------------------------------
+
+    if score >= 9:
+
+        status = "Excellente qualité"
+
+        recommendation = (
+            "Morphologie compatible avec un ovocyte de très bonne qualité."
+        )
+
+    elif score >= 7:
+
+        status = "Bonne qualité"
+
+        recommendation = (
+            "Morphologie globalement normale."
+        )
+
     elif score >= 5:
-        status = "MATURE — à vérifier"
-        recommendation = "Éligible sous réserve d'un second avis embryologiste"
+
+        status = "Qualité moyenne"
+
+        recommendation = (
+            "Quelques anomalies morphologiques sont présentes."
+        )
+
+    elif score >= 3:
+
+        status = "Faible qualité"
+
+        recommendation = (
+            "Plusieurs anomalies morphologiques détectées."
+        )
+
     else:
-        status = "Anomalies morphométriques détectées"
-        recommendation = "Non recommandé sans validation manuelle approfondie"
+
+        status = "Très faible qualité"
+
+        recommendation = (
+            "Analyse manuelle fortement recommandée."
+        )
 
     return {
+
         "score": score,
+
         "status": status,
+
         "recommendation": recommendation,
+
         "flags": flags,
+
     }

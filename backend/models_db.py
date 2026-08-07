@@ -55,8 +55,18 @@ class Analysis(Base):
     image_name = Column(String(255), nullable=True)
     patient_id = Column(String(100), nullable=True)
 
-    measures = Column(JSON)          # dict des mesures morphométriques
+    measures = Column(JSON)
+
+    # Score morphologique (/10)
     score = Column(Float, nullable=True)
+
+    # Classification biologique
+    classification = Column(String(100), nullable=True)
+
+    # Niveau de confiance (%)
+    confidence = Column(Float, nullable=True)
+
+    # Etat morphologique
     status = Column(String(150), nullable=True)
 
     overlay_path = Column(Text, nullable=True)  # chemin de l'image overlay sur disque

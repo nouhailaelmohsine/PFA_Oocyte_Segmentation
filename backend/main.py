@@ -16,7 +16,14 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
+from fastapi import (
+    FastAPI,
+    UploadFile,
+    File,
+    Form,
+    HTTPException,
+    Depends,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -37,12 +44,12 @@ from schemas import (
     PredictResponse, ReportRequest,
     RegisterRequest, LoginRequest, TokenResponse, UserOut,
 )
-
+from classification import classify_oocyte
 # ============================================================
 # Config
 # ============================================================
 
-PIXEL_SIZE_UM = None  # ex : 0.75 — à définir avec les données réelles du microscope
+
 
 STORAGE_DIR = Path("storage/analyses")
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
@@ -134,6 +141,7 @@ async def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @app.post("/predict", response_model=PredictResponse)
 async def predict_endpoint(
     file: UploadFile = File(...),
+    pixel_size_um: float = Form(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -152,7 +160,7 @@ async def predict_endpoint(
     mask, image_resized = predict(image_rgb, model, device)
 
     # --- Mesures & stats ---
-    morpho = compute_morphometry(mask, pixel_size_um=PIXEL_SIZE_UM)
+    morpho = compute_morphometry(mask,pixel_size_um=pixel_size_um)
     stats = class_percentages(mask)
 
     measures_flat = {
@@ -168,16 +176,30 @@ async def predict_endpoint(
         "pvs_thickness_um": morpho.get("pvs_thickness_um"),
     }
 
-    quality = compute_quality_score(measures_flat, morpho.get("areas_um2"))
+    quality = compute_quality_score(
+    measures_flat,
+    morpho.get("areas_um2")
+    )
+
+    classification = classify_oocyte(
+    measures_flat,
+    stats
+    )
+
     overlay = _overlay_mask(image_resized, mask)
 
     # --- Créer la ligne d'analyse en base (id = UUID, utilisé aussi pour les fichiers) ---
     analysis = Analysis(
-        user_id=current_user.id,
-        image_name=file.filename,
-        measures=measures_flat,
-        score=quality.get("score"),
-        status=quality.get("status"),
+      user_id=current_user.id,
+      image_name=file.filename,
+      measures=measures_flat,
+
+      score=quality["score"],
+      status=quality["status"],
+
+      classification=classification["classification"],
+      confidence=classification["confidence"],
+      
     )
     db.add(analysis)
     db.commit()
@@ -193,12 +215,13 @@ async def predict_endpoint(
     db.commit()
 
     return PredictResponse(
-        analysis_id=str(analysis.id),
-        image_base64=_encode_png_base64(image_resized),
-        mask_overlay_base64=_encode_png_base64(overlay),
-        class_stats=stats,
-        measures=measures_flat,
-        quality=quality,
+       analysis_id=str(analysis.id),
+       image_base64=_encode_png_base64(image_resized),
+       mask_overlay_base64=_encode_png_base64(overlay),
+       class_stats=stats,
+       measures=measures_flat,
+       quality=quality,
+       classification=classification,
     )
 
 
@@ -228,16 +251,22 @@ async def report_endpoint(
 
     quality = {"score": analysis.score, "status": analysis.status,
                "recommendation": "", "flags": {}}
+    classification = {
+      "classification": analysis.classification or "Indéterminé",
+      "confidence": analysis.confidence if analysis.confidence is not None else 0.0,
+      "reason": "Classification automatique basée sur les mesures morphométriques."
+    }
 
     pdf_path = STORAGE_DIR / str(analysis.id) / "rapport.pdf"
     generate_pdf_report(
-        output_path=str(pdf_path),
-        image_bytes=image_bytes,
-        measures=analysis.measures,
-        quality=quality,
-        class_stats={},
-        patient_id=payload.patient_id or analysis.patient_id,
-        clinician_name=payload.clinician_name or current_user.username,
+      output_path=str(pdf_path),
+      image_bytes=image_bytes,
+      measures=analysis.measures,
+      quality=quality,
+      class_stats={},
+      patient_id=payload.patient_id or analysis.patient_id,
+      clinician_name=payload.clinician_name or current_user.username,
+      classification=classification,
     )
 
     # --- Archiver le rapport en base ---
@@ -273,6 +302,8 @@ async def history_endpoint(
             "patient_id": r.patient_id,
             "score": r.score,
             "status": r.status,
+            "classification": r.classification,
+            "confidence": r.confidence,
             "created_at": r.created_at.isoformat(),
         }
         for r in rows

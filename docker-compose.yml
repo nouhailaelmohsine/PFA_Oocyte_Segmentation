@@ -18,7 +18,7 @@ services:
       retries: 5
 
   backend:
-    build: .
+    build: ./backend
     restart: unless-stopped
     depends_on:
       db:
@@ -29,8 +29,17 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./storage:/app/storage
-      - ./checkpoints:/app/checkpoints
-
+      - ./backend/storage:/app/storage
+      - ./backend/checkpoints:/app/checkpoints
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+      
 volumes:
   pgdata:

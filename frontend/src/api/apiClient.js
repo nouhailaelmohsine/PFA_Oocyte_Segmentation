@@ -45,13 +45,18 @@ export const logout = () => {
 
 // ── Analyse ─────────────────────────────────────────────────
 
-export const predict = async (file) => {
+export const predict = async (file, pixelSizeUm) => {
   const formData = new FormData();
+
   formData.append('file', file);
+  formData.append('pixel_size_um', pixelSizeUm);
 
   const response = await apiClient.post('/predict', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
   });
+
   return response.data;
 };
 

@@ -29,20 +29,26 @@ class Measures(BaseModel):
     pvs_thickness_px: float
 
 
+
 class QualityResult(BaseModel):
-    score: float                 # note sur 10
+    score: Optional[float] = None              # note sur 10
     status: str                  # ex: "MATURE (stade MII confirmé)"
     recommendation: str          # ex: "Éligible pour ICSI"
     flags: Dict[str, bool]       # ex: {"zp_normal": True, "diameter_normal": True}
 
+class ClassificationResult(BaseModel):
+    classification: str
+    confidence: float
+    reason: str
 
 class PredictResponse(BaseModel):
-    analysis_id: str             # identifiant unique de cette analyse
-    image_base64: str            # image redimensionnée (512x512), encodée PNG base64
-    mask_overlay_base64: str      # image + masque superposé, prête à afficher
+    analysis_id: str
+    image_base64: str
+    mask_overlay_base64: str
     class_stats: Dict[str, ClassStat]
     measures: Measures
     quality: QualityResult
+    classification: ClassificationResult
 
 
 class ReportRequest(BaseModel):
