@@ -8,6 +8,11 @@ Lancer avec :
 
 Documentation interactive auto-générée (Swagger) :
     http://localhost:8000/docs
+
+Changements par rapport à la version précédente :
+  - "anomalies" (liste de messages justifiant le score qualité) est
+    désormais stocké dans Analysis (voir models_db.py : colonne
+    anomalies) et relu tel quel dans /report.
 """
 
 import base64
@@ -160,7 +165,7 @@ async def predict_endpoint(
     mask, image_resized = predict(image_rgb, model, device)
 
     # --- Mesures & stats ---
-    morpho = compute_morphometry(mask,pixel_size_um=pixel_size_um)
+    morpho = compute_morphometry(mask, pixel_size_um=pixel_size_um)
     stats = class_percentages(mask)
 
     measures_flat = {
@@ -177,29 +182,31 @@ async def predict_endpoint(
     }
 
     quality = compute_quality_score(
-    measures_flat,
-    morpho.get("areas_um2")
+        measures_flat,
+        morpho.get("areas_um2")
     )
 
     classification = classify_oocyte(
-    measures_flat,
-    stats
+        measures_flat,
+        stats
     )
 
     overlay = _overlay_mask(image_resized, mask)
 
     # --- Créer la ligne d'analyse en base (id = UUID, utilisé aussi pour les fichiers) ---
     analysis = Analysis(
-      user_id=current_user.id,
-      image_name=file.filename,
-      measures=measures_flat,
+        user_id=current_user.id,
+        image_name=file.filename,
+        measures=measures_flat,
 
-      score=quality["score"],
-      status=quality["status"],
+        score=quality["score"],
+        status=quality["status"],
+        recommendation=quality.get("recommendation"),
+        anomalies=quality.get("anomalies", []),
 
-      classification=classification["classification"],
-      confidence=classification["confidence"],
-      
+        classification=classification["classification"],
+        confidence=classification["confidence"],
+        reason=classification.get("reason"),
     )
     db.add(analysis)
     db.commit()
@@ -215,13 +222,13 @@ async def predict_endpoint(
     db.commit()
 
     return PredictResponse(
-       analysis_id=str(analysis.id),
-       image_base64=_encode_png_base64(image_resized),
-       mask_overlay_base64=_encode_png_base64(overlay),
-       class_stats=stats,
-       measures=measures_flat,
-       quality=quality,
-       classification=classification,
+        analysis_id=str(analysis.id),
+        image_base64=_encode_png_base64(image_resized),
+        mask_overlay_base64=_encode_png_base64(overlay),
+        class_stats=stats,
+        measures=measures_flat,
+        quality=quality,
+        classification=classification,
     )
 
 
@@ -249,24 +256,31 @@ async def report_endpoint(
     with open(analysis.overlay_path, "rb") as f:
         image_bytes = f.read()
 
-    quality = {"score": analysis.score, "status": analysis.status,
-               "recommendation": "", "flags": {}}
+    # recommendation, anomalies et reason relus depuis la base (calculés
+    # une seule fois au moment de /predict, jamais recréés à la volée ici).
+    quality = {
+        "score": analysis.score,
+        "status": analysis.status,
+        "recommendation": analysis.recommendation or "Non disponible.",
+        "flags": {},
+        "anomalies": analysis.anomalies or [],
+    }
     classification = {
-      "classification": analysis.classification or "Indéterminé",
-      "confidence": analysis.confidence if analysis.confidence is not None else 0.0,
-      "reason": "Classification automatique basée sur les mesures morphométriques."
+        "classification": analysis.classification or "Indéterminé",
+        "confidence": analysis.confidence if analysis.confidence is not None else 0.0,
+        "reason": analysis.reason or "Justification non disponible.",
     }
 
     pdf_path = STORAGE_DIR / str(analysis.id) / "rapport.pdf"
     generate_pdf_report(
-      output_path=str(pdf_path),
-      image_bytes=image_bytes,
-      measures=analysis.measures,
-      quality=quality,
-      class_stats={},
-      patient_id=payload.patient_id or analysis.patient_id,
-      clinician_name=payload.clinician_name or current_user.username,
-      classification=classification,
+        output_path=str(pdf_path),
+        image_bytes=image_bytes,
+        measures=analysis.measures,
+        quality=quality,
+        class_stats={},
+        patient_id=payload.patient_id or analysis.patient_id,
+        clinician_name=payload.clinician_name or current_user.username,
+        classification=classification,
     )
 
     # --- Archiver le rapport en base ---

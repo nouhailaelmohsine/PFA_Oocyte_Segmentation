@@ -60,14 +60,26 @@ class Analysis(Base):
     # Score morphologique (/10)
     score = Column(Float, nullable=True)
 
+    # Etat morphologique
+    status = Column(String(150), nullable=True)
+
+    # Recommandation clinique associée au score de qualité (phrase libre,
+    # ex. "Morphologie globalement normale.")
+    recommendation = Column(Text, nullable=True)
+
+    # Liste de messages lisibles décrivant chaque critère hors plage
+    # normale (avec écart chiffré) — justifie le score dans le rapport.
+    anomalies = Column(JSON, nullable=True)
+
     # Classification biologique
     classification = Column(String(100), nullable=True)
 
     # Niveau de confiance (%)
     confidence = Column(Float, nullable=True)
 
-    # Etat morphologique
-    status = Column(String(150), nullable=True)
+    # Justification textuelle de la classification automatique (phrase
+    # libre, ex. "Corps polaire détecté...")
+    reason = Column(Text, nullable=True)
 
     overlay_path = Column(Text, nullable=True)  # chemin de l'image overlay sur disque
     created_at = Column(DateTime, default=datetime.utcnow)

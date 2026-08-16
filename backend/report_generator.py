@@ -3,6 +3,15 @@ report_generator.py
 =========================================================
 Génère un rapport PDF d'analyse d'ovocyte à partir des mesures
 morphométriques, du score de qualité et de la classification.
+
+⚠️ Correctifs :
+  - La cellule "Justification" (classification) est enveloppée dans un
+    Paragraph, sinon ReportLab ne fait pas de retour à la ligne dans
+    une cellule de Table et le texte déborde/tronque silencieusement.
+  - Ajout d'une liste "Anomalies détectées" sous le score de qualité,
+    à partir de quality["anomalies"] (calculée par quality_score.py) :
+    justifie pourquoi le score n'est pas plus haut, avec un écart
+    chiffré par critère.
 """
 
 import io
@@ -18,6 +27,8 @@ from reportlab.platypus import (
     Table,
     TableStyle,
     Image as RLImage,
+    ListFlowable,
+    ListItem,
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
@@ -44,7 +55,8 @@ def generate_pdf_report(
         Mesures morphométriques de l'ovocyte.
 
     quality : dict
-        Résultat du score de qualité.
+        Résultat du score de qualité. Peut contenir "anomalies"
+        (liste de str) pour justifier le score.
 
     class_stats : dict
         Statistiques des classes de segmentation.
@@ -79,6 +91,31 @@ def generate_pdf_report(
         parent=styles["Heading2"],
         spaceBefore=14,
         spaceAfter=6,
+    )
+
+    # Style dédié aux cellules de tableau contenant du texte potentiellement
+    # long (ex. la justification de la classification) : permet le retour
+    # à la ligne automatique dans la largeur de la colonne, contrairement
+    # à une chaîne brute passée directement à Table().
+    cell_style = ParagraphStyle(
+        "TableCell",
+        parent=styles["Normal"],
+        fontSize=10,
+        leading=13,
+    )
+
+    cell_style_bold = ParagraphStyle(
+        "TableCellBold",
+        parent=cell_style,
+        fontName="Helvetica-Bold",
+    )
+
+    anomaly_style = ParagraphStyle(
+        "Anomaly",
+        parent=styles["Normal"],
+        fontSize=9.5,
+        leading=13,
+        textColor=colors.HexColor("#B00020"),
     )
 
     doc = SimpleDocTemplate(
@@ -290,6 +327,37 @@ def generate_pdf_report(
         )
     )
 
+    # --- Anomalies détectées : justifie le score critère par critère ---
+    anomalies = quality.get("anomalies") or []
+
+    if anomalies:
+
+        story.append(Spacer(1, 8))
+
+        story.append(
+            Paragraph(
+                "Anomalies détectées (justifiant le score ci-dessus) :",
+                ParagraphStyle(
+                    "AnomalyHeader",
+                    parent=styles["Normal"],
+                    fontSize=10,
+                    fontName="Helvetica-Bold",
+                ),
+            )
+        )
+
+        story.append(
+            ListFlowable(
+                [
+                    ListItem(Paragraph(a, anomaly_style), leftIndent=6)
+                    for a in anomalies
+                ],
+                bulletType="bullet",
+                start="•",
+                leftIndent=14,
+            )
+        )
+
     story.append(Spacer(1, 14))
 
     # =========================================================
@@ -332,16 +400,19 @@ def generate_pdf_report(
 
     classification_rows = [
         [
-            "Classification",
-            classification_name,
+            Paragraph("Classification", cell_style_bold),
+            Paragraph(classification_name, cell_style),
         ],
         [
-            "Confiance",
-            f"{confidence_percent:.1f} %",
+            Paragraph("Confiance", cell_style_bold),
+            Paragraph(f"{confidence_percent:.1f} %", cell_style),
         ],
         [
-            "Justification",
-            reason,
+            Paragraph("Justification", cell_style_bold),
+            # Paragraph permet le retour à la ligne dans les 10 cm de
+            # large de la colonne, au lieu de déborder/tronquer comme
+            # une chaîne brute passée directement à Table().
+            Paragraph(reason, cell_style),
         ],
     ]
 

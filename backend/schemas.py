@@ -4,9 +4,14 @@ schemas.py
 Modèles Pydantic définissant le contrat JSON entre le backend
 (FastAPI) et le frontend (React). À partager avec votre binôme
 AVANT de coder les deux côtés, pour éviter les allers-retours.
+
+⚠️ Ajout : QualityResult.anomalies — liste de messages lisibles
+décrivant chaque critère morphométrique hors plage normale (avec
+écart chiffré), pour justifier le score affiché côté frontend et
+dans le rapport PDF.
 """
 
-from typing import Optional, Dict
+from typing import List, Optional, Dict
 from pydantic import BaseModel
 
 
@@ -35,6 +40,7 @@ class QualityResult(BaseModel):
     status: str                  # ex: "MATURE (stade MII confirmé)"
     recommendation: str          # ex: "Éligible pour ICSI"
     flags: Dict[str, bool]       # ex: {"zp_normal": True, "diameter_normal": True}
+    anomalies: List[str] = []    # ex: ["Diamètre de l'ooplasme : 166.4 µm — ..."]
 
 class ClassificationResult(BaseModel):
     classification: str
