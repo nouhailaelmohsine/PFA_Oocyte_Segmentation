@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 
 const Home = () => {
+  // Détermine si l'utilisateur est déjà connecté (token JWT présent)
+  const isLoggedIn = !!localStorage.getItem('access_token');
+
   return (
     <div className="bg-grid" style={{ minHeight: 'calc(100vh - 80px)', display: 'flex', alignItems: 'center' }}>
       <div className="container" style={{ padding: '2rem 1.5rem' }}>
@@ -24,10 +27,15 @@ const Home = () => {
             </p>
 
             <div className="flex items-center gap-4" style={{ marginBottom: '4rem' }}>
-              <Link to="/console" className="btn btn-primary" style={{ padding: '1rem 2rem', fontSize: '1rem' }}>
-                Lancer une analyse <ArrowRight size={20} />
-              </Link>
-
+              {isLoggedIn ? (
+                <Link to="/console" className="btn btn-primary" style={{ padding: '1rem 2rem', fontSize: '1rem' }}>
+                  Lancer une analyse <ArrowRight size={20} />
+                </Link>
+              ) : (
+                <Link to="/login" className="btn btn-primary" style={{ padding: '1rem 2rem', fontSize: '1rem' }}>
+                  Se connecter <ArrowRight size={20} />
+                </Link>
+              )}
             </div>
 
             <div className="flex gap-8">

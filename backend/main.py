@@ -49,7 +49,7 @@ from schemas import (
     PredictResponse, ReportRequest,
     RegisterRequest, LoginRequest, TokenResponse, UserOut,
 )
-from classification import classify_oocyte
+from ml_classification import classify_oocyte
 # ============================================================
 # Config
 # ============================================================

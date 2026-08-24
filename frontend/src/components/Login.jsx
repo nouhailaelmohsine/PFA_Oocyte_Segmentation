@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { login, register } from '../api/apiClient';
 import { Lock, User, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
 
@@ -9,7 +9,11 @@ const ROLES = [
 ];
 
 const Login = () => {
-  const [mode, setMode]           = useState('login'); // 'login' | 'register'
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Le mode initial est déterminé par l'URL : /register → inscription, sinon connexion.
+  const [mode, setMode]           = useState(location.pathname === '/register' ? 'register' : 'login');
   const [username, setUsername]   = useState('');
   const [email, setEmail]         = useState('');
   const [password, setPassword]   = useState('');
@@ -18,7 +22,6 @@ const Login = () => {
   const [error, setError]         = useState('');
   const [success, setSuccess]     = useState('');
   const [loading, setLoading]     = useState(false);
-  const navigate = useNavigate();
 
   const resetForm = () => { setUsername(''); setEmail(''); setPassword(''); setError(''); setSuccess(''); };
 
@@ -35,6 +38,7 @@ const Login = () => {
         await register(username, email, password, role);
         setSuccess('Compte créé avec succès ! Vous pouvez maintenant vous connecter.');
         setMode('login');
+        navigate('/login', { replace: true });
         resetForm();
       }
     } catch (err) {
@@ -45,8 +49,11 @@ const Login = () => {
     }
   };
 
+  // Bascule le mode ET l'URL, pour que /login et /register restent deux pages distinctes
   const toggleMode = () => {
-    setMode(mode === 'login' ? 'register' : 'login');
+    const newMode = mode === 'login' ? 'register' : 'login';
+    setMode(newMode);
+    navigate(newMode === 'register' ? '/register' : '/login', { replace: true });
     resetForm();
   };
 
