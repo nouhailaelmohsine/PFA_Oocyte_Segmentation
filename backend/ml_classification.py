@@ -44,12 +44,24 @@ FEATURE_ORDER = [
     "pbi_present",
 ]
 
+# Un corps polaire réel mesure généralement ~25-40 px de diamètre dans ce
+# pipeline. En dessous de ce seuil, un diamètre > 0 px provient très
+# probablement d'un artefact de segmentation (quelques pixels isolés
+# mal classés) plutôt que d'un véritable corps polaire, et ne doit donc
+# pas être traité comme "PBI présent" par le classifieur — sans ce
+# garde-fou, un simple bruit de segmentation suffit à faire basculer la
+# classification vers MII à tort (le PBI pèse ~54% de la décision du
+# modèle). Seuil volontairement conservateur : bien en dessous de la
+# taille réelle d'un PBI (~30 px), pour ne jamais filtrer une vraie
+# détection.
+MIN_PBI_DIAMETER_PX = 5
+
 # Libellés plus explicites pour l'affichage clinique (le modèle a été
 # entraîné sur les codes courts MII / MI / GV / DEG).
 LABEL_DISPLAY = {
     "MII": "MII probable",
     "MI": "MI probable",
-    "GV": "GV (vésicule germinale) probable",
+    "GV": "GV probable",
     "DEG": "Dégénéré",
 }
 
@@ -96,7 +108,7 @@ def _build_feature_vector(measures: dict) -> pd.DataFrame:
     risque d'inversion de colonnes.
     """
     diameter_pbi_px = measures.get("diameter_pbi_px") or 0.0
-    pbi_present = 1 if diameter_pbi_px > 0 else 0
+    pbi_present = 1 if diameter_pbi_px >= MIN_PBI_DIAMETER_PX else 0
 
     row = {
         "diameter_oocyte_px": measures.get("diameter_oocyte_px") or 0.0,
@@ -120,7 +132,7 @@ def _build_reason(predicted_label: str, measures: dict, probabilities, classes) 
     """
     diameter_pbi_um = measures.get("diameter_pbi_um")
     diameter_pbi_px = measures.get("diameter_pbi_px") or 0.0
-    pbi_present = diameter_pbi_px > 0
+    pbi_present = diameter_pbi_px >= MIN_PBI_DIAMETER_PX
 
     if pbi_present:
         pbi_value = (
