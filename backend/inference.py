@@ -1,9 +1,12 @@
 """
 inference.py
 =========================================================
-Chargement du modèle UNet++ (meilleur modèle retenu après
-comparaison) et prédiction sur une image unique fournie par
-l'utilisateur (upload dans l'application).
+Chargement du modèle UNet++ v2 (6 classes, avec GV) et prédiction sur
+une image unique fournie par l'utilisateur (upload dans l'application).
+
+Différence avec la v1 : NUM_CLASSES=5 -> 6 (ajout de la classe GV,
+vésicule germinale), et CHECKPOINT_PATH pointe vers le modèle v2
+réentraîné (voir train_v2.py), pas l'ancien modèle 5 classes.
 """
 
 import numpy as np
@@ -13,8 +16,11 @@ from albumentations.pytorch import ToTensorV2
 
 from models.unetplusplus import UNetPlusPlus
 
-CHECKPOINT_PATH = "checkpoints/best_unetpp.pth"
-NUM_CLASSES = 5
+# Modèle v2 (6 classes, avec GV). L'ancien modèle v1 (5 classes) reste
+# disponible séparément sous checkpoints/best_unetpp.pth si besoin de
+# comparaison, mais n'est plus utilisé en production ici.
+CHECKPOINT_PATH = "checkpoints/best_unetpp_v2.pth"
+NUM_CLASSES = 6
 IMAGE_SIZE = 512
 
 MEAN = (0.485, 0.456, 0.406)
@@ -29,9 +35,10 @@ _transform = A.Compose([
 
 def load_model(checkpoint_path=CHECKPOINT_PATH, device=None):
     """
-    Charge le modèle UNet++ à partir du meilleur checkpoint.
+    Charge le modèle UNet++ v2 à partir du meilleur checkpoint.
     À appeler une seule fois (mettre en cache côté Streamlit
-    avec @st.cache_resource).
+    avec @st.cache_resource, ou au démarrage de FastAPI comme dans
+    main.py).
     """
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -63,7 +70,8 @@ def predict(image_rgb, model, device):
 
     Returns
     -------
-    mask_pred : np.ndarray (512, 512), valeurs 0-4
+    mask_pred : np.ndarray (512, 512), valeurs 0-5
+                (0=fond, 1=OOP, 2=PVS, 3=ZP, 4=PBI, 5=GV)
     image_resized : np.ndarray (512, 512, 3), l'image redimensionnée
                     correspondant exactement au masque (utile pour
                     l'affichage et le rapport)
