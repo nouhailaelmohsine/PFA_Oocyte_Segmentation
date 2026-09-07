@@ -26,12 +26,16 @@ class Measures(BaseModel):
     diameter_pbi_um: Optional[float] = None
     zp_thickness_um: Optional[float] = None
     pvs_thickness_um: Optional[float] = None
+    diameter_gv_um: Optional[float] = None
     # Version pixels (toujours disponible, même sans échelle connue)
     diameter_oocyte_px: float
     diameter_ooplasme_px: float
     diameter_pbi_px: float
     zp_thickness_px: float
     pvs_thickness_px: float
+    diameter_gv_px: Optional[float] = 0.0
+    has_gv: Optional[bool] = False
+    area_gv_px: Optional[float] = 0.0
 
 
 

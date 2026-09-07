@@ -83,36 +83,52 @@ def class_percentages(mask, num_classes=5):
 # Mesures morphométriques complètes
 # ============================================================
 
+def compute_gv_measures(mask, gv_class=5, pixel_size_um=None):
+    import cv2
+    import numpy as np
+
+    # Extraction du masque binaire de la GV
+    gv_binary = (mask == gv_class).astype(np.uint8)
+    contours, _ = cv2.findContours(gv_binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    if not contours:
+        return {
+            "has_gv": False,
+            "aire_px2": 0.0,
+            "diametre_equivalent_px": 0.0,
+            "diametre_equivalent_um": 0.0,
+        }
+
+    largest = max(contours, key=cv2.contourArea)
+    area = cv2.contourArea(largest)
+
+    # Réduction du seuil de bruit (ex: 5 pixels au lieu de 50) pour capter les petits masques GV
+    if area < 5:
+        return {
+            "has_gv": False,
+            "aire_px2": 0.0,
+            "diametre_equivalent_px": 0.0,
+            "diametre_equivalent_um": 0.0,
+        }
+
+    diameter_px = float(np.sqrt(4 * area / np.pi))
+    diameter_um = round(diameter_px * pixel_size_um, 2) if pixel_size_um else 0.0
+
+    return {
+        "has_gv": True,
+        "aire_px2": round(float(area), 2),
+        "diametre_equivalent_px": round(diameter_px, 2),
+        "diametre_equivalent_um": diameter_um,
+    }
+
+
 def compute_morphometry(mask, pixel_size_um=None):
-    """
-    Calcule les mesures morphométriques d'un masque multiclasses.
-
-    Parameters
-    ----------
-    mask : ndarray (H, W)
-        Masque prédit (ou ground truth), valeurs entières 0-4.
-    pixel_size_um : float, optional
-        Taille d'un pixel en micromètres (ex: 0.75). Si None,
-        seules les mesures en pixels sont retournées.
-
-    Returns
-    -------
-    dict avec :
-        areas_px               : aire de chaque région (pixels)
-        diameter_oocyte_px      : diamètre équivalent de l'ovocyte entier
-        diameter_ooplasme_px    : diamètre équivalent de l'ooplasme (OOP)
-        diameter_pbi_px         : diamètre équivalent du corps polaire
-        zp_thickness_px         : épaisseur moyenne de la zone pellucide
-        pvs_thickness_px        : largeur moyenne de l'espace périvitellin
-        (+ équivalents en µm / µm² si pixel_size_um est fourni)
-    """
-
     oop_mask = (mask == 1)
     pvs_mask = (mask == 2)
     zp_mask  = (mask == 3)
     pbi_mask = (mask == 4)
 
-    oocyte_mask = mask > 0  # tout sauf le fond (OOP + PVS + ZP + PBI)
+    oocyte_mask = mask > 0  # Tout sauf le fond
 
     areas_px = {
         "Ovocyte (total)": int(oocyte_mask.sum()),
@@ -140,16 +156,24 @@ def compute_morphometry(mask, pixel_size_um=None):
         results["zp_thickness_um"]      = round(results["zp_thickness_px"]      * pixel_size_um, 2)
         results["pvs_thickness_um"]     = round(results["pvs_thickness_px"]     * pixel_size_um, 2)
 
+    # VÉRIFICATION : Si votre modèle renvoie la GV sur la classe 5 (ou 4), adaptez gv_class ici
+    # Si le masque violet dans l'image est la valeur 5 :
+    gv_stats = compute_gv_measures(mask, gv_class=5, pixel_size_um=pixel_size_um)
+
+    # Si la classe 5 n'est pas présente mais qu'une classe GV dédiée existe (ex: 4), décommentez ceci :
+    # if not gv_stats["has_gv"]:
+    #     gv_stats = compute_gv_measures(mask, gv_class=4, pixel_size_um=pixel_size_um)
+
+    results["has_gv"] = gv_stats["has_gv"]
+    results["diameter_gv_px"] = gv_stats["diametre_equivalent_px"]
+    results["diameter_gv_um"] = gv_stats["diametre_equivalent_um"]
+
     return results
 
 
 def format_morphometry_text(morpho, pixel_size_um=None):
-    """
-    Formatte les résultats de compute_morphometry() en texte lisible,
-    prêt à être affiché sur une figure ou imprimé dans la console.
-    """
     unit_len = "µm" if pixel_size_um else "px"
-    suffix = "_um" if pixel_size_um else "_px"
+    gv_val = morpho['diameter_gv_um'] if pixel_size_um else morpho['diameter_gv_px']
 
     lines = [
         f"Diamètre ovocyte   : {morpho['diameter_oocyte_px' if not pixel_size_um else 'diameter_oocyte_um']:.1f} {unit_len}",
@@ -157,5 +181,6 @@ def format_morphometry_text(morpho, pixel_size_um=None):
         f"Épaisseur ZP       : {morpho['zp_thickness_px' if not pixel_size_um else 'zp_thickness_um']:.1f} {unit_len}",
         f"Largeur PVS        : {morpho['pvs_thickness_px' if not pixel_size_um else 'pvs_thickness_um']:.1f} {unit_len}",
         f"Diamètre PBI       : {morpho['diameter_pbi_px' if not pixel_size_um else 'diameter_pbi_um']:.1f} {unit_len}",
+        f"Diamètre GV        : {gv_val:.1f} {unit_len}" if morpho.get("has_gv") else f"Diamètre GV        : N/A",
     ]
-    return "\n".join(lines)
+    return "\n".join(lines)

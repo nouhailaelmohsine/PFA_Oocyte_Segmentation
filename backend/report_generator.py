@@ -235,6 +235,13 @@ def generate_pdf_report(
                 "diameter_pbi_px",
             ),
         ],
+        [
+            "Diamètre vésicule germinative (GV)",
+            fmt(
+                "diameter_gv_um",
+                "diameter_gv_px",
+            ),
+        ],
     ]
 
     table = Table(

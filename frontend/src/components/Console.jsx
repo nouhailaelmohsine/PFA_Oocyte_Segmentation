@@ -542,6 +542,17 @@ const Console = () => {
                   ></span>
                   Corps polaire
                 </div>
+                <div className="flex items-center gap-2">
+  <span
+    style={{
+      width: 12,
+      height: 12,
+      borderRadius: '50%',
+      backgroundColor: '#a855f7', // ou le code hex exact du violet utilisé par le backend
+    }}
+  ></span>
+  Vésicule germinative (GV)
+</div>
 
               </div>
 
@@ -556,191 +567,173 @@ const Console = () => {
 
           <div className="flex flex-col gap-6">
 
-            {/* ================================================== */}
-            {/* MORPHOMETRIE                                      */}
-            {/* ================================================== */}
+          <div className="flex flex-col gap-6">
+  {/* ================================================== */}
+  {/* MORPHOMETRIE                                       */}
+  {/* ================================================== */}
 
-            <div className="card">
+  <div className="card">
+    <div style={{ marginBottom: '1.5rem' }}>
+      <div
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.75rem',
+          color: 'var(--color-primary)',
+          marginBottom: '0.25rem',
+        }}
+      >
+        B · /measure
+      </div>
 
-              <div style={{ marginBottom: '1.5rem' }}>
+      <h2
+        style={{
+          fontSize: '1.25rem',
+          letterSpacing: '1px',
+        }}
+      >
+        MORPHOMÉTRIE
+      </h2>
+    </div>
 
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.75rem',
-                    color: 'var(--color-primary)',
-                    marginBottom: '0.25rem',
-                  }}
-                >
-                  B · /measure
-                </div>
+    {!result && !loading && (
+      <div
+        className="flex items-center gap-2"
+        style={{
+          fontFamily: 'var(--font-mono)',
+          color: 'var(--color-text-light)',
+          fontSize: '0.875rem',
+        }}
+      >
+        <div
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            backgroundColor: 'var(--color-primary)',
+          }}
+        ></div>
+        En attente d'un échantillon.
+      </div>
+    )}
 
-                <h2
-                  style={{
-                    fontSize: '1.25rem',
-                    letterSpacing: '1px',
-                  }}
-                >
-                  MORPHOMÉTRIE
-                </h2>
+    {loading && (
+      <div
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.875rem',
+        }}
+      >
+        Calcul...
+      </div>
+    )}
 
-              </div>
+    {result && !loading && (
+      <div className="flex flex-col gap-4">
+        <div
+          className="flex justify-between items-center"
+          style={{
+            borderBottom: '1px solid var(--color-border)',
+            paddingBottom: '0.5rem',
+          }}
+        >
+          <span style={{ color: 'var(--color-text-light)' }}>
+            Épaisseur ZP
+          </span>
+          <span className="font-mono">
+            {formatMeasure(
+              result.measures?.zp_thickness_um,
+              result.measures?.zp_thickness_px
+            )}
+          </span>
+        </div>
 
-              {!result && !loading && (
+        <div
+          className="flex justify-between items-center"
+          style={{
+            borderBottom: '1px solid var(--color-border)',
+            paddingBottom: '0.5rem',
+          }}
+        >
+          <span style={{ color: 'var(--color-text-light)' }}>
+            Largeur PVS
+          </span>
+          <span className="font-mono">
+            {formatMeasure(
+              result.measures?.pvs_thickness_um,
+              result.measures?.pvs_thickness_px
+            )}
+          </span>
+        </div>
 
-                <div
-                  className="flex items-center gap-2"
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    color: 'var(--color-text-light)',
-                    fontSize: '0.875rem',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      backgroundColor: 'var(--color-primary)',
-                    }}
-                  ></div>
+        <div
+          className="flex justify-between items-center"
+          style={{
+            borderBottom: '1px solid var(--color-border)',
+            paddingBottom: '0.5rem',
+          }}
+        >
+          <span style={{ color: 'var(--color-text-light)' }}>
+            Diamètre Ovocyte
+          </span>
+          <span className="font-mono">
+            {formatMeasure(
+              result.measures?.diameter_oocyte_um,
+              result.measures?.diameter_oocyte_px
+            )}
+          </span>
+        </div>
 
-                  En attente d'un échantillon.
-                </div>
+        <div
+          className="flex justify-between items-center"
+          style={{
+            borderBottom: '1px solid var(--color-border)',
+            paddingBottom: '0.5rem',
+          }}
+        >
+          <span style={{ color: 'var(--color-text-light)' }}>
+            Diamètre Ooplasme
+          </span>
+          <span className="font-mono">
+            {formatMeasure(
+              result.measures?.diameter_ooplasme_um,
+              result.measures?.diameter_ooplasme_px
+            )}
+          </span>
+        </div>
 
-              )}
+        <div
+          className="flex justify-between items-center"
+          style={{
+            borderBottom: '1px solid var(--color-border)',
+            paddingBottom: '0.5rem',
+          }}
+        >
+          <span style={{ color: 'var(--color-text-light)' }}>
+            Diamètre Corps polaire
+          </span>
+          <span className="font-mono">
+            {formatMeasure(
+              result.measures?.diameter_pbi_um,
+              result.measures?.diameter_pbi_px
+            )}
+          </span>
+        </div>
 
-              {loading && (
-
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.875rem',
-                  }}
-                >
-                  Calcul...
-                </div>
-
-              )}
-
-              {result && !loading && (
-
-                <div className="flex flex-col gap-4">
-
-                  <div
-                    className="flex justify-between items-center"
-                    style={{
-                      borderBottom: '1px solid var(--color-border)',
-                      paddingBottom: '0.5rem',
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-text-light)',
-                      }}
-                    >
-                      Épaisseur ZP
-                    </span>
-
-                    <span className="font-mono">
-                      {formatMeasure(
-                        result.measures?.zp_thickness_um,
-                        result.measures?.zp_thickness_px
-                      )}
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex justify-between items-center"
-                    style={{
-                      borderBottom: '1px solid var(--color-border)',
-                      paddingBottom: '0.5rem',
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-text-light)',
-                      }}
-                    >
-                      Largeur PVS
-                    </span>
-
-                    <span className="font-mono">
-                      {formatMeasure(
-                        result.measures?.pvs_thickness_um,
-                        result.measures?.pvs_thickness_px
-                      )}
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex justify-between items-center"
-                    style={{
-                      borderBottom: '1px solid var(--color-border)',
-                      paddingBottom: '0.5rem',
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-text-light)',
-                      }}
-                    >
-                      Diamètre Ovocyte
-                    </span>
-
-                    <span className="font-mono">
-                      {formatMeasure(
-                        result.measures?.diameter_oocyte_um,
-                        result.measures?.diameter_oocyte_px
-                      )}
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex justify-between items-center"
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-text-light)',
-                      }}
-                    >
-                      Diamètre Ooplasme
-                    </span>
-
-                    <span className="font-mono">
-                      {formatMeasure(
-                        result.measures?.diameter_ooplasme_um,
-                        result.measures?.diameter_ooplasme_px
-                      )}
-                    </span>
-                  </div>
-
-                  <div
-                    className="flex justify-between items-center"
-                  >
-                    <span
-                      style={{
-                        color: 'var(--color-text-light)',
-                      }}
-                    >
-                      Diamètre Corps polaire
-                    </span>
-
-                    <span className="font-mono">
-                      {formatMeasure(
-                        result.measures?.diameter_pbi_um,
-                        result.measures?.diameter_pbi_px
-                      )}
-                    </span>
-                  </div>
-
-                </div>
-
-              )}
-
-            </div>
-
-
+        <div className="flex justify-between items-center">
+  <span style={{ color: 'var(--color-text-light)' }}>
+    Diamètre GV
+  </span>
+  <span className="font-mono">
+    {formatMeasure(
+      result.measures?.diameter_gv_um,
+      result.measures?.diameter_gv_px
+    )}
+  </span>
+</div>
+      </div>
+    )}
+  </div>
+</div>
             {/* ================================================== */}
             {/* SCORE + CLASSIFICATION                             */}
             {/* ================================================== */}

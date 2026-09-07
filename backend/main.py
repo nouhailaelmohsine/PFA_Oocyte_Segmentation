@@ -32,6 +32,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from classification_v2 import classify_oocyte_v2
 
 from database import get_db, engine, Base
 from models_db import User, Analysis, Report
@@ -164,9 +165,13 @@ async def predict_endpoint(
     # --- Inférence ---
     mask, image_resized = predict(image_rgb, model, device)
 
-    # --- Mesures & stats ---
+   # --- Mesures & stats ---
     morpho = compute_morphometry(mask, pixel_size_um=pixel_size_um)
-    stats = class_percentages(mask)
+    stats = class_percentages(mask, num_classes=6)
+
+    # Calcul des mesures GV
+    from utils.morphometry import compute_gv_measures
+    gv_measures = compute_gv_measures(mask, gv_class=5, pixel_size_um=pixel_size_um)
 
     measures_flat = {
         "diameter_oocyte_px": morpho["diameter_oocyte_px"],
@@ -179,6 +184,11 @@ async def predict_endpoint(
         "diameter_pbi_um": morpho.get("diameter_pbi_um"),
         "zp_thickness_um": morpho.get("zp_thickness_um"),
         "pvs_thickness_um": morpho.get("pvs_thickness_um"),
+        # --- Ajouts v2 pour la GV (utilisant gv_measures) ---
+        "has_gv": gv_measures.get("has_gv", False),
+        "diameter_gv_px": gv_measures.get("diametre_equivalent_px", 0.0),
+        "diameter_gv_um": gv_measures.get("diametre_equivalent_um"),
+        "area_gv_px": gv_measures.get("aire_px2", 0.0),
     }
 
     quality = compute_quality_score(
@@ -186,10 +196,17 @@ async def predict_endpoint(
         morpho.get("areas_um2")
     )
 
-    classification = classify_oocyte(
-        measures_flat,
-        stats
-    )
+    # --- Structure pour classify_oocyte_v2 ---
+    morpho_v2 = {
+        "corps_polaire": {
+            "has_pbi": measures_flat["diameter_pbi_px"] >= 5.0
+        },
+        "gv": {
+            "has_gv": measures_flat["has_gv"]
+        }
+    }
+
+    classification = classify_oocyte_v2(morpho_v2)
 
     overlay = _overlay_mask(image_resized, mask)
 
